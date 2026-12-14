@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DAYLINE 重叠日程预览</title>
+  <style>
+    * { box-sizing: border-box; }
+    :root { color: #26342f; font: 13px/1.45 "Segoe UI","Microsoft YaHei",sans-serif; background: #e9ebe5; }
+    body { margin: 0; padding: 24px; }
+    .page { max-width: 1380px; margin: auto; }
+    h1 { margin: 0 0 5px; font-size: 19px; font-weight: 650; }
+    .intro { margin: 0 0 18px; color: #78857d; font-size: 11px; }
+    .options { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; align-items: start; }
+    .option h2 { min-height: 34px; margin: 0 3px 7px; color: #66746a; font-size: 12px; font-weight: 650; }
+    .note { min-height: 49px; margin: 9px 3px 0; color: #737f76; font-size: 10px; }
+    .app { max-width: 420px; min-height: 628px; margin: auto; overflow: hidden; border: 1px solid rgba(255,255,255,.82); border-radius: 16px; background: radial-gradient(ellipse at 86% 0%,rgba(229,202,157,.18),transparent 34%),#f7f7f1; box-shadow: 0 12px 30px rgba(32,45,37,.13); }
+    .bar { height: 36px; padding: 0 14px; display: flex; align-items: center; justify-content: space-between; color: #78857d; font-size: 9px; font-weight: 700; letter-spacing: 1.3px; }
+    .brand { display: flex; align-items: center; gap: 7px; }
+    .brand-mark { width: 12px; height: 12px; display: grid; place-items: center; border: 1.3px solid #728575; border-radius: 50%; }
+    .brand-mark::after { width: 4px; height: 4px; border-radius: 50%; background: #d98668; content: ""; }
+    .window-actions { color: #8d9991; letter-spacing: 6px; }
+    .date-row { min-height: 60px; padding: 9px 12px; display: flex; align-items: center; justify-content: space-between; gap: 6px; border-bottom: 1px solid rgba(67,87,76,.1); }
+    .date { min-width: 0; display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+    .arrows { display: flex; gap: 3px; color: #738077; }
+    .arrows i { width: 20px; height: 23px; display: grid; place-items: center; border: 1px solid rgba(75,92,80,.14); border-radius: 7px; background: #ffffff70; font-style: normal; font-size: 15px; }
+    .date-text { font-size: 10px; font-weight: 600; }
+    .controls { flex: 0 0 auto; display: flex; align-items: center; gap: 5px; }
+    .pin { width: 26px; height: 26px; display: grid; place-items: center; border: 1px solid rgba(95,133,100,.32); border-radius: 8px; color: #47664e; background: rgba(228,238,224,.8); }
+    .pin svg,.opacity-icon svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+    .opacity { display: flex; align-items: center; gap: 4px; color: #718076; }
+    .opacity-icon { display: grid; place-items: center; }
+    .opacity-icon .shade { fill: currentColor; stroke: none; }
+    .slider { position: relative; width: 36px; height: 3px; border-radius: 5px; background: linear-gradient(90deg,#728b76 83%,#dfe3dc 83%); }
+    .slider::after { position: absolute; top: -4px; left: 80%; width: 9px; height: 9px; border: 2px solid white; border-radius: 50%; background: #718b75; box-shadow: 0 1px 5px #23392733; content: ""; }
+    .percent { min-width: 22px; color: #66766a; font-size: 8px; font-variant-numeric: tabular-nums; }
+    .section { padding: 14px 14px 0; }
+    .section-head { min-height: 42px; display: flex; align-items: flex-start; justify-content: space-between; padding-bottom: 9px; }
+    .title-group { display: flex; gap: 8px; }
+    .index { padding-top: 2px; color: #bf896c; font-size: 8px; font-weight: 700; letter-spacing: 1px; }
+    .title-group h3 { margin: 0 0 2px; font: 600 13px "Songti SC",serif; }
+    .title-group p { margin: 0; color: #9aa39b; font-size: 8px; }
+    .now { padding: 4px 7px; border: 1px solid #cc685726; border-radius: 20px; color: #bd6b5b; background: #fff5f1; font-size: 8px; white-space: nowrap; }
+    .timeline-view { height: 390px; overflow: hidden; }
+    .track { position: relative; height: 416px; margin-left: 32px; border-left: 1px solid #6377652b; background: repeating-linear-gradient(to bottom,transparent 0,transparent 51px,#5b705e2b 52px); }
+    .hour { position: absolute; top: 0; left: -31px; width: 24px; transform: translateY(-50%); color: #a3aaa1; text-align: right; font-size: 8px; font-variant-numeric: tabular-nums; }
+    .hour.first { transform: none; }
+    .event { position: absolute; left: 6px; right: 2px; height: 90px; padding: 5px 7px; overflow: hidden; border-left: 3px solid; border-radius: 6px; font-size: 8px; }
+    .event b { display: block; margin-top: 3px; font-size: 9px; font-weight: 650; }
+    .event-old { top: 52px; z-index: 2; color: #9f5e4d; border-color: #c47b68; background: #f2dccfee; }
+    .event-new { top: 78px; height: 75px; z-index: 3; color: #57717d; border-color: #7395a0; background: #d8e7e7f5; }
+    .current { position: absolute; top: 159px; left: 0; right: 0; z-index: 8; height: 1.5px; background: #d46d5c; }
+    .current::before { position: absolute; top: -3px; left: -4px; width: 7px; height: 7px; border: 1px solid #fff8f4; border-radius: 50%; background: #d46d5c; content: ""; }
+    .current::after { position: absolute; top: -9px; right: 4px; padding: 2px 5px; border-radius: 4px; color: white; background: #cc705f; content: "19:04"; font-size: 8px; line-height: 1.4; }
+    .hint { margin: 9px 0 12px 32px; color: #a0a89f; font-size: 8px; }
+    .footer { min-height: 31px; margin: 0 15px; display: flex; align-items: center; justify-content: space-between; border-top: 1px solid rgba(67,87,76,.09); color: #9ba39b; font-size: 8px; }
+
+    .option-one .event-new { background: rgba(216,231,231,.66); }
+
+    .label-chip { position: absolute; z-index: 7; display: flex; align-items: center; gap: 4px; height: 20px; padding: 0 6px; overflow: hidden; border: 1px solid rgba(89,111,94,.16); border-radius: 5px; color: #46564a; background: rgba(251,251,247,.96); box-shadow: 0 1px 3px rgba(32,45,37,.1); font-size: 8px; white-space: nowrap; }
+    .old-chip { top: 55px; left: 10px; }
+    .new-chip { top: 81px; left: 39px; color: #516d77; }
+    .old-chip::before,.new-chip::before { width: 5px; height: 5px; flex: 0 0 auto; border-radius: 50%; background: #bd7c68; content: ""; }
+    .new-chip::before { background: #7395a0; }
+
+    .overlap-badge { position: absolute; z-index: 9; top: 82px; right: 9px; padding: 3px 6px; border: 1px solid rgba(82,112,86,.18); border-radius: 10px; color: #527258; background: rgba(251,251,247,.96); font-size: 8px; font-weight: 650; }
+    .overlap-list { position: absolute; z-index: 10; top: 99px; left: 31px; right: 8px; padding: 8px; border: 1px solid rgba(75,92,80,.14); border-radius: 8px; background: rgba(251,251,247,.98); box-shadow: 0 6px 18px rgba(32,45,37,.17); }
+    .list-title { margin: 0 0 5px; color: #78857d; font-size: 8px; }
+    .list-item { display: flex; justify-content: space-between; gap: 5px; padding: 4px 0; color: #526457; font-size: 8px; }
+    .list-item + .list-item { border-top: 1px solid rgba(67,87,76,.08); }
+    .list-item b { font-weight: 600; }
+    .list-item span { flex: 0 0 auto; color: #8a968c; font-variant-numeric: tabular-nums; }
+
+    @media (max-width: 1120px) { .options { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+    @media (max-width: 720px) { body { padding: 14px; } .options { grid-template-columns: 1fr; } .option { max-width: 420px; width: 100%; margin: auto; } }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <h1>重叠日程显示 · 三种方案对比</h1>
+    <p class="intro">都采用方案 B 的日期栏和 420px 窄窗口预览；时间块仍在同一列重叠，示意两条 17:00–18:30 与 17:30–18:45 的日程。</p>
+
+    <div class="options">
+      <section class="option option-one" aria-labelledby="one-title">
+        <h2 id="one-title">方案 1 · 背景半透明</h2>
+        <div class="app">
+          <div class="bar"><span class="brand"><i class="brand-mark"></i>DAYLINE</span><span class="window-actions">− ×</span></div>
+          <div class="date-row">
+            <div class="date"><span class="arrows"><i>‹</i><i>›</i></span><span class="date-text">12月14日星期一 · 2026/12/14</span></div>
+            <div class="controls"><span class="pin" title="窗口置顶"><svg viewBox="0 0 24 24"><path d="m16 3 5 5-4 1-4 4-1 5-2-2-4 4"/><path d="m8 8 8 8"/></svg></span><span class="opacity"><i class="opacity-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path class="shade" d="M12 3.5a8.5 8.5 0 0 0 0 17z"/></svg></i><i class="slider"></i><span class="percent">94%</span></span></div>
+          </div>
+          <div class="section">
+            <div class="section-head"><div class="title-group"><span class="index">01</span><div><h3>今天的时间</h3><p>拖动时间轴，快速安排一段日程</p></div></div><span class="now">● 现在 19:04</span></div>
+            <div class="timeline-view"><div class="track">
+              <span class="hour first" style="top:0">16:00</span><span class="hour" style="top:52px">17:00</span><span class="hour" style="top:104px">18:00</span><span class="hour" style="top:156px">19:00</span><span class="hour" style="top:208px">20:00</span><span class="hour" style="top:260px">21:00</span><span class="hour" style="top:312px">22:00</span><span class="hour" style="top:364px">23:00</span><span class="hour" style="top:416px">24:00</span>
+              <div class="event event-old">17:00 — 18:30<b>专注工作</b></div><div class="event event-new">17:30 — 18:45<b>项目讨论</b></div><div class="current"></div>
+            </div></div>
+            <p class="hint">＋　在空白处按住并拖动，选择时间</p>
+          </div>
+          <div class="footer"><span>日程仅保存在这台设备</span><span>2 项安排</span></div>
+        </div>
+        <p class="note">只让色块透出底层；文字保持清晰。不过两个名称仍可能叠在一起。</p>
+      </section>
+
+      <section class="option option-two" aria-labelledby="two-title">
+        <h2 id="two-title">方案 2 · 错开标题，不错开时间块</h2>
+        <div class="app">
+          <div class="bar"><span class="brand"><i class="brand-mark"></i>DAYLINE</span><span class="window-actions">− ×</span></div>
+          <div class="date-row">
+            <div class="date"><span class="arrows"><i>‹</i><i>›</i></span><span class="date-text">12月14日星期一 · 2026/12/14</span></div>
+            <div class="controls"><span class="pin" title="窗口置顶"><svg viewBox="0 0 24 24"><path d="m16 3 5 5-4 1-4 4-1 5-2-2-4 4"/><path d="m8 8 8 8"/></svg></span><span class="opacity"><i class="opacity-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path class="shade" d="M12 3.5a8.5 8.5 0 0 0 0 17z"/></svg></i><i class="slider"></i><span class="percent">94%</span></span></div>
+          </div>
+          <div class="section">
+            <div class="section-head"><div class="title-group"><span class="index">01</span><div><h3>今天的时间</h3><p>拖动时间轴，快速安排一段日程</p></div></div><span class="now">● 现在 19:04</span></div>
+            <div class="timeline-view"><div class="track">
+              <span class="hour first" style="top:0">16:00</span><span class="hour" style="top:52px">17:00</span><span class="hour" style="top:104px">18:00</span><span class="hour" style="top:156px">19:00</span><span class="hour" style="top:208px">20:00</span><span class="hour" style="top:260px">21:00</span><span class="hour" style="top:312px">22:00</span><span class="hour" style="top:364px">23:00</span><span class="hour" style="top:416px">24:00</span>
+              <div class="event event-old"></div><div class="event event-new"></div><div class="label-chip old-chip">17:00　专注工作</div><div class="label-chip new-chip">17:30　项目讨论</div><div class="current"></div>
+            </div></div>
+            <p class="hint">＋　在空白处按住并拖动，选择时间</p>
+          </div>
+          <div class="footer"><span>日程仅保存在这台设备</span><span>2 项安排</span></div>
+        </div>
+        <p class="note">名称都能同时看到；重叠多、窗口变窄时，标签空间会受限，需要截短名称。</p>
+      </section>
+
+      <section class="option option-three" aria-labelledby="three-title">
+        <h2 id="three-title">方案 3 · 半透明 + 重叠清单</h2>
+        <div class="app">
+          <div class="bar"><span class="brand"><i class="brand-mark"></i>DAYLINE</span><span class="window-actions">− ×</span></div>
+          <div class="date-row">
+            <div class="date"><span class="arrows"><i>‹</i><i>›</i></span><span class="date-text">12月14日星期一 · 2026/12/14</span></div>
+            <div class="controls"><span class="pin" title="窗口置顶"><svg viewBox="0 0 24 24"><path d="m16 3 5 5-4 1-4 4-1 5-2-2-4 4"/><path d="m8 8 8 8"/></svg></span><span class="opacity"><i class="opacity-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path class="shade" d="M12 3.5a8.5 8.5 0 0 0 0 17z"/></svg></i><i class="slider"></i><span class="percent">94%</span></span></div>
+          </div>
+          <div class="section">
+            <div class="section-head"><div class="title-group"><span class="index">01</span><div><h3>今天的时间</h3><p>拖动时间轴，快速安排一段日程</p></div></div><span class="now">● 现在 19:04</span></div>
+            <div class="timeline-view"><div class="track">
+              <span class="hour first" style="top:0">16:00</span><span class="hour" style="top:52px">17:00</span><span class="hour" style="top:104px">18:00</span><span class="hour" style="top:156px">19:00</span><span class="hour" style="top:208px">20:00</span><span class="hour" style="top:260px">21:00</span><span class="hour" style="top:312px">22:00</span><span class="hour" style="top:364px">23:00</span><span class="hour" style="top:416px">24:00</span>
+              <div class="event event-old">17:00 — 18:30<b>专注工作</b></div><div class="event event-new">17:30 — 18:45<b>项目讨论</b></div><span class="overlap-badge">+1 重叠</span>
+              <div class="overlap-list"><p class="list-title">这段时间的日程 · 2 项</p><div class="list-item"><b>专注工作</b><span>17:00–18:30</span></div><div class="list-item"><b>项目讨论</b><span>17:30–18:45</span></div></div>
+              <div class="current"></div>
+            </div></div>
+            <p class="hint">＋　在空白处按住并拖动，选择时间</p>
+          </div>
+          <div class="footer"><span>日程仅保存在这台设备</span><span>2 项安排</span></div>
+        </div>
+        <p class="note">色块仍层叠；点重叠提示即可查看全部名称和时间，不依赖窄窗口里的文字排布。</p>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

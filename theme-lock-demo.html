@@ -1,0 +1,536 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DAYLINE 外观与窗口固定演示</title>
+  <style>
+    * { box-sizing:border-box; }
+    :root { color:#26342f; font:14px/1.45 "Segoe UI","Microsoft YaHei",sans-serif; background:#e9ebe5; }
+    body { margin:0; padding:20px 12px; }
+    .page { width:min(100%,560px); margin:0 auto; }
+    .page-title { margin:0 0 4px; color:#202d24; font-size:18px; font-weight:750; }
+    .page-description { margin:0 0 13px; color:#526055; font-size:11px; }
+    .stage { position:relative; width:min(100%,520px); height:790px; margin:0 auto; }
+    .app {
+      --panel-opacity:.94;
+      --theme-hue:135;
+      --theme-ink:hsl(var(--theme-hue), 36%, 23%);
+      --theme-line:hsl(var(--theme-hue), 34%, 40%);
+      --theme-grid:hsla(var(--theme-hue), 28%, 35%, .2);
+      --font-scale:1;
+      position:absolute;
+      top:0;
+      left:50%;
+      width:min(420px,100%);
+      min-height:730px;
+      overflow:hidden;
+      border:1px solid rgba(255,255,255,calc(var(--panel-opacity) * .72));
+      border-radius:18px;
+      color:var(--theme-ink);
+      background:rgba(247,247,241,var(--panel-opacity));
+      font-size:calc(14px * var(--font-scale));
+      box-shadow:0 18px 52px rgba(32,45,37,calc(var(--panel-opacity) * .16));
+      transform:translate(calc(-50% + var(--drag-x,0px)),var(--drag-y,0px));
+    }
+    .window-bar {
+      height:42px;
+      padding:0 12px 0 18px;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      color:#647269;
+      font-size:calc(9px * var(--font-scale));
+      font-weight:750;
+      letter-spacing:1.35px;
+      cursor:grab;
+      user-select:none;
+      -webkit-app-region:drag;
+    }
+    .app.is-locked .window-bar { cursor:default; }
+    .app.white-theme .window-bar,
+    .app.white-theme .window-control,
+    .app.white-theme .date-arrow,
+    .app.white-theme .date-label,
+    .app.white-theme .icon-button,
+    .app.white-theme .font-button,
+    .app.white-theme .opacity-control,
+    .app.white-theme .opacity-value,
+    .app.white-theme .section-index,
+    .app.white-theme .timeline-title h2,
+    .app.white-theme .timeline-title p,
+    .app.white-theme .now-chip,
+    .app.white-theme .hour,
+    .app.white-theme .event,
+    .app.white-theme .selection,
+    .app.white-theme .timeline-hint,
+    .app.white-theme .footer { color:#fff; }
+    .brand { display:flex; align-items:center; gap:8px; pointer-events:none; }
+    .brand-mark { width:13px; height:13px; display:grid; place-items:center; border:1.4px solid #728575; border-radius:50%; }
+    .brand-mark::after { width:4px; height:4px; border-radius:50%; background:#d98668; content:""; }
+    .window-controls { display:flex; align-items:center; gap:2px; -webkit-app-region:no-drag; }
+    .window-control { width:27px; height:27px; display:grid; place-items:center; padding:0; border:1px solid transparent; border-radius:7px; color:#647269; background:transparent; font:inherit; font-size:14px; cursor:pointer; }
+    .window-control:hover { border-color:rgba(75,92,80,.15); background:rgba(255,255,255,.62); }
+    .window-control svg { width:14px; height:14px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+    .date-row { min-height:53px; padding:7px 10px; display:flex; align-items:center; justify-content:space-between; gap:5px; border-bottom:1px solid rgba(67,87,76,.12); }
+    .date-display { min-width:0; display:flex; align-items:center; gap:5px; }
+    .date-controls { display:flex; flex:0 0 auto; gap:2px; }
+    .date-arrow { width:22px; height:26px; display:grid; place-items:center; border:1px solid rgba(75,92,80,.13); border-radius:7px; color:#34443a; background:rgba(255,255,255,.48); font-size:15px; }
+    .date-label { overflow:hidden; color:var(--theme-ink); font-size:calc(9px * var(--font-scale)); font-weight:750; text-overflow:ellipsis; white-space:nowrap; }
+    .date-actions { position:relative; flex:0 0 auto; display:flex; align-items:center; gap:4px; }
+    .icon-button { width:27px; height:27px; display:grid; place-items:center; padding:0; border:1px solid rgba(75,92,80,.14); border-radius:8px; color:#536157; background:rgba(255,255,255,.48); cursor:pointer; }
+    .icon-button:hover,.icon-button[aria-pressed="true"] { border-color:rgba(95,133,100,.35); color:#47664e; background:rgba(228,238,224,.8); }
+    .icon-button svg { width:14px; height:14px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+    .font-controls { display:flex; gap:2px; }
+    .font-button { width:22px; height:25px; padding:0; border:1px solid rgba(75,92,80,.13); border-radius:6px; color:#35473a; background:rgba(255,255,255,.45); font-size:calc(8px * var(--font-scale)); font-weight:750; }
+    .opacity-control { display:flex; align-items:center; gap:3px; color:#536157; font-size:calc(8px * var(--font-scale)); }
+    .opacity-control input { width:38px; height:3px; appearance:none; border-radius:4px; outline:0; background:linear-gradient(to right,#728b76 var(--range-progress,94%),#dfe3dc var(--range-progress,94%)); cursor:pointer; }
+    .opacity-control input::-webkit-slider-thumb { width:10px; height:10px; appearance:none; border:2px solid white; border-radius:50%; background:#718b75; box-shadow:0 1px 5px #23392733; }
+    .opacity-value { min-width:23px; color:#35473a; font-size:calc(8px * var(--font-scale)); font-variant-numeric:tabular-nums; }
+    .palette-popover { position:absolute; z-index:30; top:35px; right:0; width:190px; padding:12px; border:1px solid rgba(255,255,255,.9); border-radius:12px; color:#29362d; background:#fbfbf7; box-shadow:0 12px 32px rgba(33,44,36,.2); letter-spacing:normal; }
+    .palette-popover[hidden] { display:none; }
+    .palette-title { margin:0 0 8px; font-size:calc(10px * var(--font-scale)); font-weight:750; }
+    .wheel-wrap { position:relative; width:148px; height:148px; margin:0 auto; }
+    .color-wheel { position:absolute; inset:0; border-radius:50%; background:conic-gradient(#ff3030,#ffdf30,#40d95c,#29d9cc,#3566ef,#c535eb,#ff3030); cursor:crosshair; touch-action:none; }
+    .color-wheel::after { position:absolute; inset:29px; border:1px solid #e4e7e1; border-radius:50%; background:#fff; content:""; pointer-events:none; }
+    .wheel-marker { position:absolute; z-index:1; top:50%; left:50%; width:15px; height:15px; border:2px solid white; border-radius:50%; background:#46514a; box-shadow:0 0 0 1px rgba(30,40,33,.6),0 1px 5px #0004; transform:translate(-50%,-50%); pointer-events:none; }
+    .wheel-marker.is-center { border-color:#fff; background:#fff; box-shadow:0 0 0 2px #34483a,0 1px 5px #0004; }
+    .selected-color { margin:8px 0 0; color:#536157; font-size:calc(9px * var(--font-scale)); font-weight:650; text-align:center; }
+    .timeline-section { margin:0 13px; padding:15px 9px 0; border-top:1px solid rgba(67,87,76,.12); }
+    .timeline-heading { min-height:45px; padding:0 3px 9px; display:flex; align-items:flex-start; justify-content:space-between; gap:6px; }
+    .timeline-title { display:flex; align-items:flex-start; gap:9px; }
+    .section-index { padding-top:2px; color:#a96e53; font-size:calc(9px * var(--font-scale)); font-weight:750; }
+    .timeline-title h2 { margin:0 0 3px; color:var(--theme-ink); font:750 calc(14px * var(--font-scale)) "Songti SC",serif; }
+    .timeline-title p { margin:0; color:var(--theme-ink); font-size:calc(9px * var(--font-scale)); font-weight:600; }
+    .now-chip { padding:4px 7px; border:1px solid rgba(204,104,87,.2); border-radius:20px; color:#963f31; background:rgba(255,245,241,.78); font-size:calc(8px * var(--font-scale)); font-weight:700; white-space:nowrap; }
+    .timeline-scroll { height:455px; overflow:auto; scrollbar-width:thin; scrollbar-color:rgba(92,111,95,.24) transparent; }
+    .timeline-scroll::-webkit-scrollbar { width:4px; }
+    .timeline-scroll::-webkit-scrollbar-thumb { border-radius:4px; background:rgba(92,111,95,.24); }
+    .timeline-layout { display:grid; grid-template-columns:34px minmax(0,1fr); padding-right:4px; }
+    .hours { position:relative; height:1344px; }
+    .hour { position:absolute; top:0; right:7px; transform:translateY(-50%); color:var(--theme-ink); font-size:calc(8px * var(--font-scale)); font-weight:650; font-variant-numeric:tabular-nums; }
+    .hour.first { transform:none; }
+    .track { position:relative; height:1344px; border-left:1px solid var(--theme-line); touch-action:none; background:repeating-linear-gradient(to bottom,transparent 0,transparent 55px,var(--theme-grid) 56px); cursor:crosshair; }
+    .event { position:absolute; left:6px; right:2px; display:flex; flex-direction:column; align-items:flex-start; gap:3px; min-height:14px; padding:4px 7px; overflow:hidden; border:1px solid transparent; border-left-width:3px; border-radius:6px; color:var(--theme-ink); text-align:left; cursor:pointer; }
+    .event-time { color:inherit; font-size:calc(8px * var(--font-scale)); font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap; }
+    .event-title { overflow:hidden; max-width:100%; color:inherit; font-size:calc(10px * var(--font-scale)); font-weight:750; text-overflow:ellipsis; white-space:nowrap; }
+    .event-coral { border-color:rgba(157,91,69,.28); border-left-color:#a95c47; background:rgba(242,220,207,.7); }
+    .event-blue { border-color:rgba(83,122,136,.28); border-left-color:#5c8794; background:rgba(216,231,231,.72); }
+    .event-green { border-color:rgba(114,147,112,.28); border-left-color:#718d67; background:rgba(224,234,215,.72); }
+    .event-compact { flex-direction:row; align-items:center; gap:6px; padding:2px 6px; }
+    .event-compact .event-time { font-size:calc(7px * var(--font-scale)); }
+    .event-compact .event-title { min-width:0; font-size:calc(9px * var(--font-scale)); }
+    .selection { position:absolute; z-index:20; left:4px; right:0; display:flex; align-items:flex-start; padding:3px 6px; overflow:hidden; border:1px dashed hsla(var(--theme-hue),40%,35%,.8); border-radius:5px; color:var(--theme-ink); background:hsla(var(--theme-hue),35%,75%,.45); font-size:calc(8px * var(--font-scale)); pointer-events:none; }
+    .current { position:absolute; z-index:1000; left:-1px; right:0; height:0; pointer-events:none; }
+    .current-line { position:absolute; top:0; left:0; right:0; height:1.5px; background:var(--theme-line); }
+    .current-dot { position:absolute; top:-4px; left:-4px; width:8px; height:8px; border:1px solid white; border-radius:50%; background:var(--theme-line); }
+    .current-label { position:absolute; top:-9px; right:4px; padding:2px 5px; border-radius:4px; color:white; background:#cc705f; font-size:calc(8px * var(--font-scale)); }
+    .timeline-hint { margin:9px 0 11px 37px; color:var(--theme-ink); font-size:calc(8px * var(--font-scale)); font-weight:600; }
+    .footer { min-height:33px; margin:0 18px; display:flex; align-items:center; justify-content:space-between; border-top:1px solid rgba(67,87,76,.12); color:var(--theme-ink); font-size:calc(8px * var(--font-scale)); font-weight:600; }
+    .instructions { max-width:520px; margin:10px auto 0; color:#35443a; font-size:11px; line-height:1.6; }
+    .instructions strong { color:#202d24; }
+    .toast { position:fixed; z-index:50; left:50%; bottom:22px; padding:8px 12px; border-radius:9px; color:white; background:#34483a; font-size:11px; opacity:0; pointer-events:none; transform:translate(-50%,8px); transition:opacity .15s,transform .15s; }
+    .toast.visible { opacity:1; transform:translate(-50%,0); }
+    .backdrop { position:fixed; z-index:60; inset:0; display:grid; place-items:center; padding:16px; background:rgba(30,39,33,.32); }
+    .backdrop[hidden] { display:none; }
+    .dialog { width:min(100%,340px); padding:19px; border:1px solid rgba(255,255,255,.9); border-radius:14px; background:#fbfbf7; box-shadow:0 18px 55px rgba(33,44,36,.24); }
+    .dialog-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:15px; }
+    .dialog-head h2 { margin:3px 0 0; color:#202d24; font:700 17px "Songti SC",serif; }
+    .dialog-kicker { margin:0; color:#89948b; font-size:8px; font-weight:750; letter-spacing:1.3px; }
+    .close-dialog { width:27px; height:27px; border:1px solid #dfe4dc; border-radius:7px; color:#536157; background:white; font-size:16px; }
+    .field-label { display:block; margin-bottom:5px; color:#34443a; font-size:10px; font-weight:700; }
+    .text-input { width:100%; height:36px; padding:0 9px; border:1px solid rgba(79,100,83,.2); border-radius:7px; outline:none; color:#26342f; background:white; font:600 11px "Segoe UI","Microsoft YaHei",sans-serif; }
+    .text-input:focus { border-color:#819984; box-shadow:0 0 0 3px rgba(108,143,111,.11); }
+    .time-fields { display:grid; grid-template-columns:1fr 16px 1fr; align-items:end; gap:7px; margin-top:12px; }
+    .time-fields label { min-width:0; }
+    .time-separator { padding-bottom:9px; color:#647269; text-align:center; }
+    .error { min-height:14px; margin:8px 0 0; color:#a74b3d; font-size:9px; }
+    .dialog-actions { display:flex; align-items:center; justify-content:space-between; margin-top:13px; }
+    .dialog-right { display:flex; gap:7px; margin-left:auto; }
+    .action { min-height:31px; padding:0 10px; border:1px solid transparent; border-radius:7px; font:650 9px "Segoe UI","Microsoft YaHei",sans-serif; cursor:pointer; }
+    .delete { color:#a5483b; background:transparent; }
+    .cancel { color:#4e5e53; border-color:rgba(79,100,83,.16); background:white; }
+    .save { color:white; background:#607c65; }
+    @media(max-width:440px) {
+      body { padding:12px 6px; }
+      .date-row { padding-right:7px; padding-left:7px; gap:3px; }
+      .date-display { gap:3px; }
+      .date-arrow { width:20px; }
+      .date-label { font-size:calc(8px * var(--font-scale)); }
+      .date-actions { gap:2px; }
+      .icon-button { width:25px; height:25px; }
+      .font-button { width:20px; }
+      .opacity-control { gap:2px; }
+      .opacity-control input { width:32px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <h1 class="page-title">DAYLINE · 颜色与窗口固定演示</h1>
+    <p class="page-description">调色环改变文字与时间轴颜色；固定后无法拖动窗口，内部控件仍可正常操作。</p>
+
+    <div class="stage">
+      <section class="app" id="app" aria-label="DAYLINE交互演示">
+        <header class="window-bar" id="drag-handle">
+          <div class="brand"><i class="brand-mark"></i><span>DAYLINE / 今日时间</span></div>
+          <div class="window-controls">
+            <button class="window-control" type="button" aria-label="最小化演示" title="最小化"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+            <button class="window-control" id="lock-button" type="button" aria-label="固定窗口位置" aria-pressed="false" title="固定窗口位置"><svg id="lock-icon" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></button>
+            <button class="window-control" type="button" aria-label="关闭演示" title="关闭演示">×</button>
+          </div>
+        </header>
+
+        <div class="date-row">
+          <div class="date-display">
+            <div class="date-controls"><button class="date-arrow" type="button" aria-label="前一天">‹</button><button class="date-arrow" type="button" aria-label="后一天">›</button></div>
+            <span class="date-label">12月14日星期一 · 2026/12/14</span>
+          </div>
+          <div class="date-actions">
+            <button class="icon-button" id="pin-button" type="button" aria-label="窗口置顶" aria-pressed="false" title="置顶"><svg viewBox="0 0 24 24"><path d="m16 3 5 5-4 1-4 4-1 5-2-2-4 4"/><path d="m8 8 8 8"/></svg></button>
+            <button class="icon-button" id="palette-button" type="button" aria-label="选择文字和时间轴颜色" aria-expanded="false" title="颜色"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18h1.2a1.8 1.8 0 0 0 1.3-3.1 1.7 1.7 0 0 1 1.2-2.9H18a3 3 0 0 0 3-3c0-5-4-9-9-9Z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7.5" r="1"/><circle cx="15" cy="8" r="1"/><circle cx="17" cy="11.5" r="1"/></svg></button>
+            <div class="font-controls" role="group" aria-label="字体大小"><button class="font-button" id="font-down" type="button">A−</button><button class="font-button" id="font-up" type="button">A+</button></div>
+            <div class="opacity-control" title="窗口底色透明度"><span>◐</span><input id="opacity" aria-label="窗口底色透明度" type="range" min="0" max="100" value="94"><span class="opacity-value" id="opacity-value">94%</span></div>
+            <div class="palette-popover" id="palette-popover" hidden>
+              <p class="palette-title">文字与时间轴颜色</p>
+              <div class="wheel-wrap"><div class="color-wheel" id="color-wheel" role="slider" aria-label="选择颜色" aria-valuemin="0" aria-valuemax="359" aria-valuenow="135" tabindex="0"><span class="wheel-marker" id="wheel-marker"></span></div></div>
+              <p class="selected-color" id="selected-color">色相 135°</p>
+            </div>
+          </div>
+        </div>
+
+        <section class="timeline-section">
+          <div class="timeline-heading">
+            <div class="timeline-title"><span class="section-index">01</span><div><h2>今天的时间</h2><p>拖动空白时间安排日程；点击色块可修改</p></div></div>
+            <span class="now-chip">● 现在 19:04</span>
+          </div>
+          <div class="timeline-scroll">
+            <div class="timeline-layout">
+              <div class="hours" id="hours" aria-hidden="true"></div>
+              <div class="track" id="track">
+                <div class="current" style="top:1069px"><span class="current-dot"></span><span class="current-line"></span><span class="current-label">19:04</span></div>
+              </div>
+            </div>
+          </div>
+          <p class="timeline-hint" id="lock-status">● 窗口可拖动；点击标题栏旁的锁定图标固定位置</p>
+        </section>
+        <footer class="footer"><span>演示操作不会改动正式日程</span><span id="event-count">3 项安排</span></footer>
+      </section>
+    </div>
+
+    <p class="instructions"><strong>试用：</strong>点调色盘图标，再在色环上拖动鼠标；点标题栏的锁定图标后尝试拖动标题栏，窗口位置应保持不动。锁定时仍可使用调色盘、透明度滑块、时间轴拖动和日程色块。所有演示数据仅保存在当前页面。</p>
+  </main>
+
+  <div class="backdrop" id="dialog-backdrop" hidden>
+    <form class="dialog" id="event-form">
+      <div class="dialog-head"><div><p class="dialog-kicker">SCHEDULE</p><h2 id="dialog-title">安排一段时间</h2></div><button class="close-dialog" id="dialog-close" type="button" aria-label="关闭">×</button></div>
+      <label class="field-label" for="event-name">日程内容</label>
+      <input class="text-input" id="event-name" maxlength="60" required>
+      <div class="time-fields"><label><span class="field-label">开始</span><input class="text-input" id="event-start" type="time" step="900" required></label><span class="time-separator">—</span><label><span class="field-label">结束</span><input class="text-input" id="event-end" type="time" step="900" required></label></div>
+      <p class="error" id="error" role="alert"></p>
+      <div class="dialog-actions"><button class="action delete" id="delete-event" type="button">删除日程</button><div class="dialog-right"><button class="action cancel" id="cancel-event" type="button">取消</button><button class="action save" type="submit">保存日程</button></div></div>
+    </form>
+  </div>
+  <div class="toast" id="toast" role="status"></div>
+
+  <script>
+    const DAY_MINUTES = 1440
+    const HOUR_HEIGHT = 56
+    const events = [
+      {id:'focus',title:'专注工作',start:17*60,end:18*60+30,color:'coral'},
+      {id:'meeting',title:'项目讨论',start:17*60+30,end:18*60+45,color:'blue'},
+      {id:'break',title:'休息一下',start:19*60+30,end:20*60,color:'green'},
+    ]
+    const app = document.querySelector('#app')
+    const dragHandle = document.querySelector('#drag-handle')
+    const track = document.querySelector('#track')
+    const scroll = document.querySelector('.timeline-scroll')
+    const wheel = document.querySelector('#color-wheel')
+    const marker = document.querySelector('#wheel-marker')
+    const palette = document.querySelector('#palette-popover')
+    const paletteButton = document.querySelector('#palette-button')
+    const form = document.querySelector('#event-form')
+    const backdrop = document.querySelector('#dialog-backdrop')
+    const nameInput = document.querySelector('#event-name')
+    const startInput = document.querySelector('#event-start')
+    const endInput = document.querySelector('#event-end')
+    const error = document.querySelector('#error')
+    const toast = document.querySelector('#toast')
+    let hue = 135
+    let locked = false
+    let activeId = null
+    let creating = false
+    let selecting = false
+    let selectionStart = null
+    let selection = null
+    let draggingWindow = false
+    let dragOrigin = null
+    let dragOffset = {x:0,y:0}
+    let toastTimer
+
+    function formatTime(minutes) {
+      return `${String(Math.floor(minutes/60)).padStart(2,'0')}:${String(minutes%60).padStart(2,'0')}`
+    }
+    function parseTime(value) {
+      const [hour,minute] = value.split(':').map(Number)
+      return hour*60+minute
+    }
+    function showToast(message) {
+      toast.textContent = message
+      toast.classList.add('visible')
+      clearTimeout(toastTimer)
+      toastTimer = setTimeout(()=>toast.classList.remove('visible'),1600)
+    }
+    function setHue(nextHue) {
+      hue = (Math.round(nextHue)%360+360)%360
+      app.classList.remove('white-theme')
+      app.style.setProperty('--theme-hue',String(hue))
+      app.style.setProperty('--theme-ink',`hsl(${hue}, 36%, 23%)`)
+      app.style.setProperty('--theme-line',`hsl(${hue}, 34%, 40%)`)
+      app.style.setProperty('--theme-grid',`hsla(${hue}, 28%, 35%, .2)`)
+      marker.classList.remove('is-center')
+      wheel.setAttribute('aria-valuenow',String(hue))
+      wheel.setAttribute('aria-valuetext',`色相 ${hue} 度`)
+      document.querySelector('#selected-color').textContent = `色相 ${hue}°`
+      const rect = wheel.getBoundingClientRect()
+      const radius = rect.width*.405
+      const angle = hue*Math.PI/180
+      marker.style.left = `${rect.width/2+Math.sin(angle)*radius}px`
+      marker.style.top = `${rect.height/2-Math.cos(angle)*radius}px`
+    }
+    function setWhiteColor() {
+      app.classList.add('white-theme')
+      app.style.setProperty('--theme-ink','#fff')
+      app.style.setProperty('--theme-line','#fff')
+      app.style.setProperty('--theme-grid','rgba(255,255,255,.42)')
+      wheel.setAttribute('aria-valuetext','白色')
+      document.querySelector('#selected-color').textContent = '白色'
+      marker.classList.add('is-center')
+      const rect = wheel.getBoundingClientRect()
+      marker.style.left = `${rect.width/2}px`
+      marker.style.top = `${rect.height/2}px`
+    }
+    function hueAt(event) {
+      const rect = wheel.getBoundingClientRect()
+      const x = event.clientX-rect.left-rect.width/2
+      const y = event.clientY-rect.top-rect.height/2
+      const radius = Math.hypot(x,y)
+      if (radius < rect.width*.3) {
+        setWhiteColor()
+        return
+      }
+      if (radius > rect.width/2) return
+      setHue(Math.atan2(y,x)*180/Math.PI+90)
+    }
+    function renderEvents() {
+      track.querySelectorAll('.event').forEach((item)=>item.remove())
+      events.forEach((event,index)=>{
+        const card = document.createElement('button')
+        card.type = 'button'
+        card.className = `event event-${event.color}${event.end-event.start<=45?' event-compact':''}`
+        card.style.top = `${event.start/60*HOUR_HEIGHT}px`
+        card.style.height = `${(event.end-event.start)/60*HOUR_HEIGHT}px`
+        card.style.zIndex = String(index+2)
+        card.title = `${formatTime(event.start)}–${formatTime(event.end)} ${event.title}`
+        const time = document.createElement('span')
+        time.className = 'event-time'
+        time.textContent = `${formatTime(event.start)} — ${formatTime(event.end)}`
+        const title = document.createElement('span')
+        title.className = 'event-title'
+        title.textContent = event.title
+        card.append(time,title)
+        card.addEventListener('click',()=>openDialog(event))
+        track.append(card)
+      })
+      document.querySelector('#event-count').textContent = `${events.length} 项安排`
+    }
+    function updateSelection(start,end) {
+      const low = Math.min(start,end)
+      const high = Math.max(start,end)
+      const begin = low===high?Math.min(low,DAY_MINUTES-15):low
+      const finish = low===high?begin+15:high
+      selection = {start:begin,end:finish}
+      let block = track.querySelector('.selection')
+      if (!block) {
+        block = document.createElement('div')
+        block.className = 'selection'
+        track.append(block)
+      }
+      block.style.top = `${begin/60*HOUR_HEIGHT}px`
+      block.style.height = `${(finish-begin)/60*HOUR_HEIGHT}px`
+      block.textContent = `${formatTime(begin)} — ${formatTime(finish)}`
+    }
+    function minuteAt(clientY) {
+      const rect = track.getBoundingClientRect()
+      const offset = clientY-rect.top
+      return Math.max(0,Math.min(DAY_MINUTES,Math.round(offset/HOUR_HEIGHT*60/15)*15))
+    }
+    function openDialog(event, isCreating=false) {
+      activeId = event.id ?? null
+      creating = isCreating
+      document.querySelector('#dialog-title').textContent = isCreating?'安排一段时间':'编辑日程'
+      document.querySelector('#delete-event').hidden = isCreating
+      nameInput.value = event.title
+      startInput.value = formatTime(event.start)
+      endInput.value = formatTime(event.end)
+      error.textContent = ''
+      backdrop.hidden = false
+      nameInput.focus()
+      nameInput.select()
+    }
+    function closeDialog() {
+      backdrop.hidden = true
+      activeId = null
+      creating = false
+      track.querySelector('.selection')?.remove()
+      selection = null
+    }
+
+    for(let hour=0;hour<=24;hour++) {
+      const label = document.createElement('span')
+      label.className = `hour${hour===0?' first':''}`
+      label.style.top = `${hour*HOUR_HEIGHT}px`
+      label.textContent = `${String(hour).padStart(2,'0')}:00`
+      document.querySelector('#hours').append(label)
+    }
+    renderEvents()
+    scroll.scrollTop = 16*HOUR_HEIGHT
+    setHue(hue)
+
+    paletteButton.addEventListener('click',()=>{
+      palette.hidden = !palette.hidden
+      paletteButton.setAttribute('aria-expanded',String(!palette.hidden))
+      if (!palette.hidden) setHue(hue)
+    })
+    wheel.addEventListener('pointerdown',(event)=>{
+      hueAt(event)
+      if (event.button===0) {
+        wheel.setPointerCapture(event.pointerId)
+        wheel.dataset.dragging='true'
+      }
+    })
+    wheel.addEventListener('pointermove',(event)=>{
+      if (wheel.dataset.dragging==='true'&&(event.buttons&1)) hueAt(event)
+    })
+    wheel.addEventListener('pointerup',()=>{delete wheel.dataset.dragging})
+    wheel.addEventListener('pointercancel',()=>{delete wheel.dataset.dragging})
+    wheel.addEventListener('keydown',(event)=>{
+      if(event.key==='ArrowRight'||event.key==='ArrowUp'){event.preventDefault();setHue(hue+1)}
+      if(event.key==='ArrowLeft'||event.key==='ArrowDown'){event.preventDefault();setHue(hue-1)}
+    })
+    document.addEventListener('pointerdown',(event)=>{
+      if(!event.target.closest('.date-actions')) {
+        palette.hidden=true
+        paletteButton.setAttribute('aria-expanded','false')
+      }
+    })
+    document.querySelector('#opacity').addEventListener('input',(event)=>{
+      const value=Number(event.currentTarget.value)
+      app.style.setProperty('--panel-opacity',String(value/100))
+      event.currentTarget.style.setProperty('--range-progress',`${value}%`)
+      document.querySelector('#opacity-value').textContent=`${value}%`
+    })
+    document.querySelector('#pin-button').addEventListener('click',(event)=>{
+      const button=event.currentTarget
+      const next=button.getAttribute('aria-pressed')!=='true'
+      button.setAttribute('aria-pressed',String(next))
+      showToast(next?'演示：窗口置顶已开启':'演示：窗口置顶已关闭')
+    })
+    let fontScale=100
+    function adjustFont(amount) {
+      fontScale=Math.max(80,Math.min(140,fontScale+amount))
+      app.style.setProperty('--font-scale',String(fontScale/100))
+      document.querySelector('#font-down').disabled=fontScale<=80
+      document.querySelector('#font-up').disabled=fontScale>=140
+    }
+    document.querySelector('#font-down').addEventListener('click',()=>adjustFont(-10))
+    document.querySelector('#font-up').addEventListener('click',()=>adjustFont(10))
+
+    document.querySelector('#lock-button').addEventListener('click',(event)=>{
+      locked=!locked
+      const button=event.currentTarget
+      button.setAttribute('aria-pressed',String(locked))
+      button.setAttribute('aria-label',locked?'解除固定窗口位置':'固定窗口位置')
+      button.title=locked?'解除固定位置':'固定窗口位置'
+      app.classList.toggle('is-locked',locked)
+      document.querySelector('#lock-icon').innerHTML=locked
+        ?'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>'
+        :'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0"/>'
+      document.querySelector('#lock-status').textContent=locked
+        ?'● 窗口位置已固定；时间轴、日程和外观控件仍可操作'
+        :'● 窗口可拖动；点击标题栏旁的锁定图标固定位置'
+      showToast(locked?'窗口位置已固定':'窗口位置已解锁')
+    })
+    dragHandle.addEventListener('pointerdown',(event)=>{
+      if(locked||event.button!==0||event.target.closest('.window-controls')) return
+      draggingWindow=true
+      dragOrigin={x:event.clientX,y:event.clientY,offset:{...dragOffset}}
+      dragHandle.setPointerCapture(event.pointerId)
+      event.preventDefault()
+    })
+    dragHandle.addEventListener('pointermove',(event)=>{
+      if(!draggingWindow||!dragOrigin) return
+      const stage=document.querySelector('.stage')
+      const maxX=Math.max(0,(stage.clientWidth-app.offsetWidth)/2)
+      const maxY=Math.max(0,stage.clientHeight-app.offsetHeight)
+      dragOffset={
+        x:Math.max(-maxX,Math.min(maxX,dragOrigin.offset.x+event.clientX-dragOrigin.x)),
+        y:Math.max(0,Math.min(maxY,dragOrigin.offset.y+event.clientY-dragOrigin.y)),
+      }
+      app.style.setProperty('--drag-x',`${dragOffset.x}px`)
+      app.style.setProperty('--drag-y',`${dragOffset.y}px`)
+    })
+    dragHandle.addEventListener('pointerup',()=>{draggingWindow=false;dragOrigin=null})
+    dragHandle.addEventListener('pointercancel',()=>{draggingWindow=false;dragOrigin=null})
+
+    track.addEventListener('pointerdown',(event)=>{
+      if(event.button!==0||event.target.closest('.event')) return
+      selecting=true
+      selectionStart=Math.min(minuteAt(event.clientY),DAY_MINUTES-15)
+      updateSelection(selectionStart,selectionStart+15)
+      track.setPointerCapture(event.pointerId)
+    })
+    track.addEventListener('pointermove',(event)=>{
+      if(!selecting||selectionStart===null) return
+      updateSelection(selectionStart,minuteAt(event.clientY))
+    })
+    track.addEventListener('pointerup',(event)=>{
+      if(!selecting||selectionStart===null) return
+      const start=Math.min(selectionStart,minuteAt(event.clientY))
+      const end=Math.max(selectionStart,minuteAt(event.clientY))
+      const begin=start===end?Math.min(start,DAY_MINUTES-15):start
+      const finish=start===end?begin+15:end
+      selecting=false
+      selectionStart=null
+      openDialog({title:'',start:begin,end:finish},true)
+    })
+    track.addEventListener('pointercancel',()=>{selecting=false;selectionStart=null;track.querySelector('.selection')?.remove()})
+
+    form.addEventListener('submit',(event)=>{
+      event.preventDefault()
+      const start=parseTime(startInput.value)
+      const end=parseTime(endInput.value)
+      if(!nameInput.value.trim()){error.textContent='请填写日程标题。';return}
+      if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start){error.textContent='结束时间需要晚于开始时间。';return}
+      if(creating) events.push({id:crypto.randomUUID(),title:nameInput.value.trim(),start,end,color:['coral','blue','green'][events.length%3]})
+      else {
+        const item=events.find(candidate=>candidate.id===activeId)
+        if(item){item.title=nameInput.value.trim();item.start=start;item.end=end}
+      }
+      renderEvents()
+      closeDialog()
+      showToast(creating?'演示日程已创建':'演示日程已更新')
+    })
+    document.querySelector('#cancel-event').addEventListener('click',closeDialog)
+    document.querySelector('#dialog-close').addEventListener('click',closeDialog)
+    document.querySelector('#delete-event').addEventListener('click',()=>{
+      const index=events.findIndex(item=>item.id===activeId)
+      if(index>=0) events.splice(index,1)
+      renderEvents()
+      closeDialog()
+      showToast('演示日程已删除')
+    })
+    backdrop.addEventListener('mousedown',(event)=>{if(event.target===backdrop)closeDialog()})
+  </script>
+</body>
+</html>

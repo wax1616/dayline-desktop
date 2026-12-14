@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DAYLINE 控件布局预览</title>
+  <style>
+    :root {
+      color: #26342f;
+      font: 14px/1.45 "Segoe UI", "Microsoft YaHei", sans-serif;
+      background: #e9ebe5;
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 28px; }
+    .page { max-width: 1160px; margin: auto; }
+    .page-title { margin: 0 0 6px; font-size: 19px; font-weight: 600; }
+    .page-note { margin: 0 0 22px; color: #78857d; font-size: 12px; }
+    .options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+    .option-title { margin: 0 0 9px 3px; color: #66746a; font-size: 12px; font-weight: 650; letter-spacing: .3px; }
+    .option-note { min-height: 34px; margin: 10px 3px 0; color: #737f76; font-size: 11px; }
+
+    .app {
+      position: relative;
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,.82);
+      border-radius: 17px;
+      background:
+        radial-gradient(ellipse at 86% 0%, rgba(229,202,157,.2), transparent 34%),
+        rgba(247,247,241,.96);
+      box-shadow: 0 14px 36px rgba(32,45,37,.14);
+    }
+    .window-bar {
+      height: 39px;
+      padding: 0 17px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: #78857d;
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 1.4px;
+    }
+    .brand { display: flex; align-items: center; gap: 8px; }
+    .brand-mark {
+      width: 13px;
+      height: 13px;
+      display: grid;
+      place-items: center;
+      border: 1.4px solid #728575;
+      border-radius: 50%;
+    }
+    .brand-mark::after { width: 4px; height: 4px; border-radius: 50%; background: #d98668; content: ""; }
+    .window-buttons { letter-spacing: 7px; color: #8d9991; }
+
+    .date-row {
+      min-height: 72px;
+      padding: 13px 19px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 1px solid rgba(67,87,76,.1);
+    }
+    .date { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .date-text { white-space: nowrap; font-size: 12px; font-weight: 600; letter-spacing: .1px; }
+    .date-arrows { display: flex; gap: 4px; }
+    .arrow, .icon-button {
+      width: 27px;
+      height: 27px;
+      flex: 0 0 auto;
+      display: grid;
+      place-items: center;
+      border: 1px solid rgba(75,92,80,.14);
+      border-radius: 8px;
+      color: #738077;
+      background: rgba(255,255,255,.48);
+    }
+    .arrow { width: 23px; height: 24px; font-size: 16px; }
+    .actions { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+    .icon-button.pinned { color: #47664e; border-color: rgba(95,133,100,.32); background: rgba(228,238,224,.8); }
+    .icon-button svg, .opacity-icon svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+    .opacity-icon { display: grid; place-items: center; color: #718076; }
+    .opacity-icon svg .shade { fill: currentColor; stroke: none; }
+
+    .opacity-popover {
+      position: absolute;
+      z-index: 20;
+      top: 98px;
+      right: 18px;
+      width: 190px;
+      padding: 12px 13px;
+      border: 1px solid rgba(75,92,80,.13);
+      border-radius: 10px;
+      background: #fbfbf7;
+      box-shadow: 0 9px 25px rgba(32,45,37,.16);
+    }
+    .popover-heading { display: flex; justify-content: space-between; margin-bottom: 10px; color: #647269; font-size: 10px; }
+    .popover-heading strong { color: #536d58; font-weight: 600; }
+    .popover-slider, .inline-slider { position: relative; height: 3px; border-radius: 5px; background: linear-gradient(90deg,#728b76 83%,#dfe3dc 83%); }
+    .popover-slider::after, .inline-slider::after {
+      position: absolute;
+      top: -4px;
+      left: 80%;
+      width: 9px;
+      height: 9px;
+      border: 2px solid white;
+      border-radius: 50%;
+      background: #718b75;
+      box-shadow: 0 1px 5px rgba(35,57,39,.2);
+      content: "";
+    }
+    .popover-help { margin: 8px 0 0; color: #a0a89f; font-size: 9px; }
+
+    .timeline-section { padding: 16px 19px 0; }
+    .timeline-heading { min-height: 45px; display: flex; align-items: flex-start; justify-content: space-between; padding-bottom: 10px; }
+    .section-title { display: flex; gap: 9px; align-items: flex-start; }
+    .index { padding-top: 2px; color: #bf896c; font-size: 9px; font-weight: 700; letter-spacing: 1px; }
+    .section-title h2 { margin: 0 0 3px; font: 600 14px "Songti SC", serif; }
+    .section-title p { margin: 0; color: #9aa39b; font-size: 9px; }
+    .now { padding: 5px 8px; border: 1px solid rgba(204,104,87,.15); border-radius: 20px; color: #bd6b5b; background: rgba(255,245,241,.8); font-size: 9px; white-space: nowrap; }
+    .now-dot { display: inline-block; width: 5px; height: 5px; margin-right: 5px; border-radius: 50%; background: #d57765; vertical-align: 1px; }
+
+    .timeline-wrap { height: 388px; overflow: hidden; }
+    .timeline-grid { position: relative; height: 416px; margin-left: 35px; border-left: 1px solid rgba(99,119,101,.17); background: repeating-linear-gradient(to bottom,transparent 0,transparent 51px,rgba(91,112,94,.17) 52px); }
+    .hour { position: absolute; top: 0; left: -34px; width: 27px; transform: translateY(-50%); color: #a3aaa1; text-align: right; font-size: 9px; font-variant-numeric: tabular-nums; }
+    .hour.first { transform: none; }
+    .event { position: absolute; left: 7px; right: 3px; display: flex; flex-direction: column; gap: 3px; overflow: hidden; padding: 5px 8px; border-left: 3px solid; border-radius: 6px; font-size: 9px; }
+    .event b { font-size: 10px; font-weight: 600; }
+    .event-old { top: 52px; height: 63px; z-index: 2; color: #9f5e4d; border-color: #c47b68; background: rgba(242,220,207,.97); }
+    .event-new { top: 78px; height: 66px; z-index: 3; color: #57717d; border-color: #7395a0; background: rgba(216,231,231,.98); }
+    .current { position: absolute; top: 159px; left: 0; right: 0; z-index: 8; height: 1.5px; background: #d46d5c; }
+    .current::before { position: absolute; top: -3px; left: -4px; width: 7px; height: 7px; border: 1px solid #fff8f4; border-radius: 50%; background: #d46d5c; content: ""; }
+    .current::after { position: absolute; top: -9px; right: 4px; padding: 2px 5px; border-radius: 4px; color: #fff; background: #cc705f; content: "19:04"; font-size: 8px; line-height: 1.4; }
+    .hint { margin: 10px 0 13px 35px; color: #a0a89f; font-size: 9px; }
+    .footer { min-height: 34px; margin: 0 19px; display: flex; align-items: center; justify-content: space-between; border-top: 1px solid rgba(67,87,76,.09); color: #9ba39b; font-size: 9px; }
+
+    .option-a .app { min-height: 652px; }
+    .option-b .app { min-height: 652px; }
+    .option-b .date-row { gap: 6px; padding-right: 14px; padding-left: 17px; }
+    .option-b .date { gap: 6px; }
+    .option-b .date-text { font-size: 11px; }
+    .inline-opacity { display: flex; align-items: center; gap: 6px; color: #718076; }
+    .inline-slider { width: 52px; }
+    .percent { min-width: 24px; color: #66766a; font-size: 9px; font-variant-numeric: tabular-nums; }
+
+    @media (max-width: 850px) {
+      body { padding: 16px; }
+      .options { grid-template-columns: 1fr; }
+      .app { max-width: 560px; }
+      .option { max-width: 560px; width: 100%; margin: auto; }
+    }
+    @media (max-width: 480px) {
+      .date-row { padding-right: 12px; padding-left: 12px; }
+      .date-text { font-size: 10px; }
+      .option-b .date-text { font-size: 9px; }
+      .option-b .actions { gap: 4px; }
+      .inline-slider { width: 38px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <h1 class="page-title">DAYLINE · 日期行布局预览</h1>
+    <p class="page-note">两版都去掉宣传语，保留日期与时间轴；当前时间线和重叠日程仅作外观示意。</p>
+
+    <div class="options">
+      <section class="option option-a" aria-labelledby="option-a-title">
+        <h2 class="option-title" id="option-a-title">方案 A · 两个图标，透明度点击后展开</h2>
+        <div class="app">
+          <div class="window-bar">
+            <div class="brand"><span class="brand-mark"></span><span>DAYLINE</span></div>
+            <span class="window-buttons">− ×</span>
+          </div>
+          <div class="date-row">
+            <div class="date">
+              <span class="date-arrows"><span class="arrow">‹</span><span class="arrow">›</span></span>
+              <span class="date-text">12月14日星期一 · 2026/12/14</span>
+            </div>
+            <div class="actions">
+              <span class="icon-button pinned" title="窗口置顶" aria-label="窗口置顶">
+                <svg viewBox="0 0 24 24"><path d="m16 3 5 5-4 1-4 4-1 5-2-2-4 4"/><path d="m8 8 8 8"/></svg>
+              </span>
+              <span class="icon-button" title="透明度设置" aria-label="透明度设置">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path class="shade" d="M12 3.5a8.5 8.5 0 0 0 0 17z"/></svg>
+              </span>
+            </div>
+          </div>
+          <div class="opacity-popover">
+            <div class="popover-heading"><span>窗口透明度</span><strong>94%</strong></div>
+            <div class="popover-slider"></div>
+            <p class="popover-help">点击图标后调节</p>
+          </div>
+          <div class="timeline-section">
+            <div class="timeline-heading">
+              <div class="section-title"><span class="index">01</span><div><h2>今天的时间</h2><p>拖动时间轴，快速安排一段日程</p></div></div>
+              <span class="now"><i class="now-dot"></i>现在 19:04</span>
+            </div>
+            <div class="timeline-wrap"><div class="timeline-grid">
+              <span class="hour first" style="top:0">16:00</span><span class="hour" style="top:52px">17:00</span><span class="hour" style="top:104px">18:00</span><span class="hour" style="top:156px">19:00</span><span class="hour" style="top:208px">20:00</span><span class="hour" style="top:260px">21:00</span><span class="hour" style="top:312px">22:00</span><span class="hour" style="top:364px">23:00</span><span class="hour" style="top:416px">24:00</span>
+              <div class="event event-old"><span>17:00 — 18:00</span><b>专注工作</b></div><div class="event event-new"><span>17:30 — 18:45</span><b>项目讨论（后创建，显示在上层）</b></div><div class="current"></div>
+            </div></div>
+            <p class="hint">＋　在空白处按住并拖动，选择时间</p>
+          </div>
+          <div class="footer"><span>日程仅保存在这台设备</span><span>2 项安排</span></div>
+        </div>
+        <p class="option-note">置顶点击图钉切换；点击半圆图标后，弹出透明度滑条。</p>
+      </section>
+
+      <section class="option option-b" aria-labelledby="option-b-title">
+        <h2 class="option-title" id="option-b-title">方案 B · 置顶图标 + 常驻短滑条</h2>
+        <div class="app">
+          <div class="window-bar">
+            <div class="brand"><span class="brand-mark"></span><span>DAYLINE</span></div>
+            <span class="window-buttons">− ×</span>
+          </div>
+          <div class="date-row">
+            <div class="date">
+              <span class="date-arrows"><span class="arrow">‹</span><span class="arrow">›</span></span>
+              <span class="date-text">12月14日星期一 · 2026/12/14</span>
+            </div>
+            <div class="actions">
+              <span class="icon-button pinned" title="窗口置顶" aria-label="窗口置顶">
+                <svg viewBox="0 0 24 24"><path d="m16 3 5 5-4 1-4 4-1 5-2-2-4 4"/><path d="m8 8 8 8"/></svg>
+              </span>
+              <span class="inline-opacity" title="窗口透明度" aria-label="窗口透明度">
+                <i class="opacity-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path class="shade" d="M12 3.5a8.5 8.5 0 0 0 0 17z"/></svg></i>
+                <i class="inline-slider"></i><span class="percent">94%</span>
+              </span>
+            </div>
+          </div>
+          <div class="timeline-section">
+            <div class="timeline-heading">
+              <div class="section-title"><span class="index">01</span><div><h2>今天的时间</h2><p>拖动时间轴，快速安排一段日程</p></div></div>
+              <span class="now"><i class="now-dot"></i>现在 19:04</span>
+            </div>
+            <div class="timeline-wrap"><div class="timeline-grid">
+              <span class="hour first" style="top:0">16:00</span><span class="hour" style="top:52px">17:00</span><span class="hour" style="top:104px">18:00</span><span class="hour" style="top:156px">19:00</span><span class="hour" style="top:208px">20:00</span><span class="hour" style="top:260px">21:00</span><span class="hour" style="top:312px">22:00</span><span class="hour" style="top:364px">23:00</span><span class="hour" style="top:416px">24:00</span>
+              <div class="event event-old"><span>17:00 — 18:00</span><b>专注工作</b></div><div class="event event-new"><span>17:30 — 18:45</span><b>项目讨论（后创建，显示在上层）</b></div><div class="current"></div>
+            </div></div>
+            <p class="hint">＋　在空白处按住并拖动，选择时间</p>
+          </div>
+          <div class="footer"><span>日程仅保存在这台设备</span><span>2 项安排</span></div>
+        </div>
+        <p class="option-note">日期行直接显示透明度滑条；图钉按钮无文字，点击切换置顶。</p>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

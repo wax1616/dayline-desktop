@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DAYLINE 日程编辑演示</title>
+  <style>
+    * { box-sizing: border-box; }
+    :root { color:#26342f; font:14px/1.45 "Segoe UI","Microsoft YaHei",sans-serif; background:#e9ebe5; }
+    body { margin:0; padding:24px 12px; }
+    .page { width:min(100%,520px); margin:0 auto; }
+    .page-title { margin:0 0 5px; font-size:18px; font-weight:700; }
+    .page-note { margin:0 0 15px; color:#4c5d51; font-size:11px; }
+    .app {
+      width:min(100%,420px);
+      min-height:760px;
+      margin:0 auto;
+      overflow:hidden;
+      border:1px solid rgba(255,255,255,.82);
+      border-radius:18px;
+      color:#26342f;
+      background:#f7f7f1;
+      box-shadow:0 16px 42px rgba(32,45,37,.16);
+    }
+    .bar { height:40px; padding:0 17px; display:flex; align-items:center; justify-content:space-between; color:#55645a; font-size:9px; font-weight:750; letter-spacing:1.3px; }
+    .brand { display:flex; align-items:center; gap:8px; }
+    .brand-dot { width:13px; height:13px; display:grid; place-items:center; border:1.4px solid #728575; border-radius:50%; }
+    .brand-dot::after { width:4px; height:4px; border-radius:50%; background:#d98668; content:""; }
+    .window-actions { color:#647269; letter-spacing:6px; }
+    .date-row { min-height:52px; padding:8px 12px; display:flex; align-items:center; justify-content:space-between; gap:6px; border-bottom:1px solid rgba(67,87,76,.12); }
+    .date { min-width:0; display:flex; align-items:center; gap:5px; white-space:nowrap; }
+    .arrows { display:flex; gap:3px; color:#34443a; }
+    .arrow { width:22px; height:25px; display:grid; place-items:center; border:1px solid rgba(75,92,80,.15); border-radius:7px; color:#34443a; background:#ffffff75; font-size:15px; }
+    .date-label { overflow:hidden; color:#26342f; font-size:10px; font-weight:700; text-overflow:ellipsis; }
+    .controls { flex:0 0 auto; display:flex; align-items:center; gap:6px; }
+    .pin { width:28px; height:28px; display:grid; place-items:center; border:1px solid rgba(95,133,100,.32); border-radius:8px; color:#47664e; background:rgba(228,238,224,.8); }
+    .pin svg,.opacity-icon svg { width:14px; height:14px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+    .opacity { display:flex; align-items:center; gap:4px; color:#4e5e53; }
+    .opacity-icon { display:grid; place-items:center; }
+    .opacity-icon .shade { fill:currentColor; stroke:none; }
+    .slider { width:40px; height:3px; border-radius:4px; background:linear-gradient(90deg,#728b76 83%,#dfe3dc 83%); }
+    .percent { min-width:23px; color:#37473d; font-size:8px; font-weight:650; }
+    .section { padding:15px 14px 0; }
+    .section-head { min-height:44px; display:flex; align-items:flex-start; justify-content:space-between; padding-bottom:9px; }
+    .title { display:flex; gap:9px; }
+    .index { padding-top:2px; color:#9c503a; font-size:9px; font-weight:750; letter-spacing:1px; }
+    h2 { margin:0 0 3px; color:#202d24; font:700 14px "Songti SC",serif; }
+    .sub { margin:0; color:#3e4c42; font-size:9px; font-weight:600; }
+    .now { padding:5px 8px; border:1px solid rgba(204,104,87,.2); border-radius:20px; color:#8e3f32; background:#fff5f1; font-size:9px; font-weight:700; white-space:nowrap; }
+    .timeline-scroll { height:495px; overflow:auto; scrollbar-width:thin; scrollbar-color:rgba(92,111,95,.22) transparent; }
+    .timeline-scroll::-webkit-scrollbar { width:4px; }
+    .timeline-scroll::-webkit-scrollbar-thumb { border-radius:4px; background:rgba(92,111,95,.24); }
+    .layout { display:grid; grid-template-columns:34px minmax(0,1fr); padding-right:4px; }
+    .hours { position:relative; height:1344px; }
+    .hour { position:absolute; top:0; right:7px; transform:translateY(-50%); color:#3c4940; font-size:8px; font-weight:650; font-variant-numeric:tabular-nums; }
+    .hour.first { transform:none; }
+    .track { position:relative; height:1344px; border-left:1px solid rgba(99,119,101,.2); touch-action:none; background:repeating-linear-gradient(to bottom,transparent 0,transparent 55px,rgba(91,112,94,.2) 56px); }
+    .event { position:absolute; left:6px; right:2px; display:flex; flex-direction:column; align-items:flex-start; gap:3px; min-height:16px; padding:5px 7px; overflow:hidden; border:1px solid transparent; border-left-width:3px; border-radius:6px; text-align:left; cursor:pointer; }
+    .event:hover { filter:saturate(1.08) brightness(.98); }
+    .event-time { color:inherit; font-size:8px; font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap; }
+    .event-title { overflow:hidden; max-width:100%; color:inherit; font-size:10px; font-weight:750; text-overflow:ellipsis; white-space:nowrap; }
+    .event-compact { gap:0; padding:2px 6px; }
+    .event-compact .event-time { font-size:7px; line-height:9px; }
+    .event-compact .event-title { font-size:9px; line-height:11px; }
+    .event-coral { color:#713c30; border-color:rgba(157,91,69,.28); border-left-color:#a95c47; background:rgba(242,220,207,.62); }
+    .event-blue { color:#334f5a; border-color:rgba(83,122,136,.28); border-left-color:#5c8794; background:rgba(216,231,231,.62); }
+    .event-green { color:#3f5b42; border-color:rgba(114,147,112,.28); border-left-color:#718d67; background:rgba(224,234,215,.62); }
+    .current { position:absolute; z-index:1000; left:-1px; right:0; height:0; pointer-events:none; }
+    .current-line { position:absolute; top:0; left:0; right:0; height:1.5px; background:#d46d5c; }
+    .current-dot { position:absolute; z-index:1; top:-4px; left:-4px; width:8px; height:8px; border:1px solid white; border-radius:50%; background:#d46d5c; }
+    .current-label { position:absolute; top:-9px; right:4px; padding:2px 5px; border-radius:4px; color:white; background:#cc705f; font-size:8px; font-weight:700; }
+    .hint { margin:10px 0 12px 37px; color:#35443a; font-size:9px; font-weight:600; }
+    .footer { min-height:34px; margin:0 19px; display:flex; align-items:center; justify-content:space-between; border-top:1px solid rgba(67,87,76,.14); color:#35443a; font-size:8px; font-weight:600; }
+    .explanation { max-width:420px; margin:12px auto 0; color:#35443a; font-size:11px; line-height:1.6; }
+    .explanation strong { color:#202d24; }
+    .backdrop { position:fixed; z-index:10; inset:0; display:grid; place-items:center; padding:16px; background:rgba(30,39,33,.3); }
+    .backdrop[hidden] { display:none; }
+    .dialog { width:min(100%,360px); padding:20px; border:1px solid rgba(255,255,255,.9); border-radius:15px; background:#fbfbf7; box-shadow:0 18px 55px rgba(33,44,36,.24); }
+    .dialog-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:18px; }
+    .dialog-kicker { margin:0; color:#8b968d; font-size:8px; font-weight:700; letter-spacing:1.5px; }
+    .dialog h3 { margin:4px 0 0; color:#202d24; font:700 18px "Songti SC",serif; }
+    .close { width:28px; height:28px; display:grid; place-items:center; border:1px solid rgba(75,92,80,.14); border-radius:8px; color:#526157; background:#ffffff80; font-size:16px; cursor:pointer; }
+    .field-label { display:block; margin-bottom:6px; color:#34443a; font-size:10px; font-weight:700; }
+    .text-input { width:100%; height:38px; padding:0 10px; border:1px solid rgba(79,100,83,.2); border-radius:8px; outline:none; color:#26342f; background:#fff; font:600 12px "Segoe UI","Microsoft YaHei",sans-serif; }
+    .text-input:focus { border-color:#819984; box-shadow:0 0 0 3px rgba(108,143,111,.11); }
+    .time-fields { display:grid; grid-template-columns:1fr 16px 1fr; align-items:end; gap:8px; margin-top:14px; }
+    .time-separator { padding-bottom:10px; color:#647269; text-align:center; }
+    .error { min-height:15px; margin:9px 0 0; color:#a74b3d; font-size:10px; font-weight:600; }
+    .dialog-actions { display:flex; align-items:center; justify-content:space-between; margin-top:16px; }
+    .dialog-right { display:flex; gap:7px; margin-left:auto; }
+    .action { min-height:33px; padding:0 11px; border:1px solid transparent; border-radius:8px; font:650 10px "Segoe UI","Microsoft YaHei",sans-serif; cursor:pointer; }
+    .delete { color:#a5483b; background:transparent; }
+    .delete:hover { background:rgba(203,111,92,.09); }
+    .cancel { color:#4e5e53; border-color:rgba(79,100,83,.16); background:white; }
+    .save { color:white; background:#607c65; }
+    .save:hover { background:#506d55; }
+    @media (max-width:440px) {
+      body { padding:14px 8px; }
+      .date-row { padding-right:8px; padding-left:8px; }
+      .date { gap:3px; }
+      .arrow { width:20px; }
+      .date-label { font-size:9px; }
+      .controls { gap:4px; }
+      .pin { width:25px; height:26px; }
+      .slider { width:35px; }
+      .section { padding-right:11px; padding-left:11px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <h1 class="page-title">DAYLINE · 修改与取消日程演示</h1>
+    <p class="page-note">点击时间轴上的日程试用；所有修改只在本页面临时生效，刷新即恢复示例。</p>
+
+    <section class="app" aria-label="日程编辑交互演示">
+      <div class="bar"><span class="brand"><i class="brand-dot"></i>DAYLINE / 今日时间</span><span class="window-actions">− ×</span></div>
+      <div class="date-row">
+        <div class="date"><span class="arrows"><i class="arrow">‹</i><i class="arrow">›</i></span><span class="date-label">12月14日星期一 · 2026/12/14</span></div>
+        <div class="controls">
+          <span class="pin" title="窗口置顶"><svg viewBox="0 0 24 24"><path d="m16 3 5 5-4 1-4 4-1 5-2-2-4 4"/><path d="m8 8 8 8"/></svg></span>
+          <span class="opacity" title="窗口透明度"><i class="opacity-icon"><svg viewBox="0 0 24 24"><path class="shade" d="M12 3.5a8.5 8.5 0 0 0 0 17Z"/><circle cx="12" cy="12" r="8.5"/></svg></i><i class="slider"></i><span class="percent">94%</span></span>
+        </div>
+      </div>
+      <div class="section">
+        <div class="section-head">
+          <div class="title"><span class="index">01</span><div><h2>今天的时间</h2><p class="sub">点击日程可修改，或删除安排</p></div></div>
+          <span class="now">● 现在 19:04</span>
+        </div>
+        <div class="timeline-scroll">
+          <div class="layout">
+            <div class="hours" aria-hidden="true" id="hour-labels"></div>
+            <div class="track" id="timeline">
+              <div class="current" style="top:1069px"><span class="current-dot"></span><span class="current-line"></span><span class="current-label">19:04</span></div>
+            </div>
+          </div>
+        </div>
+        <p class="hint">重叠示例：下层“专注工作”被部分遮挡，可点击露出的部分编辑</p>
+      </div>
+      <div class="footer"><span>演示数据只在当前页面</span><span id="event-count">3 项安排</span></div>
+    </section>
+
+    <p class="explanation"><strong>操作方式：</strong>点日程色块打开编辑框；修改内容或时间后点“保存日程”。“取消”会放弃本次未保存的修改；“删除”会移除这条日程。重叠时后创建的日程在上层，完全被盖住的日程暂时不能直接点选。</p>
+  </main>
+
+  <div class="backdrop" id="backdrop" hidden>
+    <form class="dialog" id="event-form">
+      <div class="dialog-head">
+        <div><p class="dialog-kicker">EDIT EVENT</p><h3>编辑日程</h3></div>
+        <button class="close" id="close-dialog" type="button" aria-label="关闭">×</button>
+      </div>
+      <label class="field-label" for="event-title">日程内容</label>
+      <input class="text-input" id="event-title" maxlength="60" required>
+      <div class="time-fields">
+        <label><span class="field-label">开始</span><input class="text-input" id="event-start" type="time" step="900" required></label>
+        <span class="time-separator">—</span>
+        <label><span class="field-label">结束</span><input class="text-input" id="event-end" type="time" step="900" required></label>
+      </div>
+      <p class="error" id="form-error" role="alert"></p>
+      <div class="dialog-actions">
+        <button class="action delete" id="delete-event" type="button">删除日程</button>
+        <div class="dialog-right">
+          <button class="action cancel" id="cancel-edit" type="button">取消</button>
+          <button class="action save" type="submit">保存日程</button>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <script>
+    const DAY = 24 * 60
+    const HOUR_HEIGHT = 56
+    const events = [
+      { id: 'focus', title: '专注工作', start: 17 * 60, end: 18 * 60 + 30, color: 'coral', created: 1 },
+      { id: 'meeting', title: '项目讨论', start: 17 * 60 + 30, end: 18 * 60 + 45, color: 'blue', created: 2 },
+      { id: 'mail', title: '整理邮件', start: 19 * 60 + 30, end: 20 * 60, color: 'green', created: 3 },
+    ]
+    const timeline = document.querySelector('#timeline')
+    const hours = document.querySelector('#hour-labels')
+    const scroller = document.querySelector('.timeline-scroll')
+    const count = document.querySelector('#event-count')
+    const backdrop = document.querySelector('#backdrop')
+    const form = document.querySelector('#event-form')
+    const titleInput = document.querySelector('#event-title')
+    const startInput = document.querySelector('#event-start')
+    const endInput = document.querySelector('#event-end')
+    const error = document.querySelector('#form-error')
+    let activeId = null
+
+    function formatTime(minutes) {
+      return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
+    }
+
+    function parseTime(value) {
+      const [hour, minute] = value.split(':').map(Number)
+      return hour * 60 + minute
+    }
+
+    for (let hour = 0; hour <= 24; hour++) {
+      const label = document.createElement('span')
+      label.className = `hour${hour === 0 ? ' first' : ''}`
+      label.style.top = `${hour * HOUR_HEIGHT}px`
+      label.textContent = `${String(hour).padStart(2, '0')}:00`
+      hours.append(label)
+    }
+
+    function renderEvents() {
+      timeline.querySelectorAll('.event').forEach((event) => event.remove())
+      events.forEach((event, index) => {
+        const card = document.createElement('button')
+        card.type = 'button'
+        card.className = `event event-${event.color}${event.end - event.start < 45 ? ' event-compact' : ''}`
+        card.style.top = `${event.start / DAY * 100}%`
+        card.style.height = `${(event.end - event.start) / DAY * 100}%`
+        card.style.zIndex = String(2 + index)
+        card.title = `${formatTime(event.start)}–${formatTime(event.end)} ${event.title}`
+
+        const time = document.createElement('span')
+        time.className = 'event-time'
+        time.textContent = `${formatTime(event.start)} — ${formatTime(event.end)}`
+        const title = document.createElement('span')
+        title.className = 'event-title'
+        title.textContent = event.title
+        card.append(time, title)
+        card.addEventListener('click', () => openEditor(event.id))
+        timeline.append(card)
+      })
+      count.textContent = events.length + ' 项安排'
+    }
+
+    function openEditor(id) {
+      const event = events.find((item) => item.id === id)
+      if (!event) return
+      activeId = id
+      titleInput.value = event.title
+      startInput.value = formatTime(event.start)
+      endInput.value = formatTime(event.end)
+      error.textContent = ''
+      backdrop.hidden = false
+      titleInput.focus()
+      titleInput.select()
+    }
+
+    function closeEditor() {
+      backdrop.hidden = true
+      activeId = null
+      error.textContent = ''
+    }
+
+    form.addEventListener('submit', (event) => {
+      event.preventDefault()
+      const start = parseTime(startInput.value)
+      const end = parseTime(endInput.value)
+      if (!titleInput.value.trim()) {
+        error.textContent = '请填写日程标题。'
+        return
+      }
+      if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) {
+        error.textContent = '结束时间需要晚于开始时间。'
+        return
+      }
+      const item = events.find((candidate) => candidate.id === activeId)
+      if (!item) return
+      item.title = titleInput.value.trim()
+      item.start = start
+      item.end = end
+      renderEvents()
+      closeEditor()
+    })
+
+    document.querySelector('#cancel-edit').addEventListener('click', closeEditor)
+    document.querySelector('#close-dialog').addEventListener('click', closeEditor)
+    document.querySelector('#delete-event').addEventListener('click', () => {
+      const index = events.findIndex((event) => event.id === activeId)
+      if (index >= 0) events.splice(index, 1)
+      renderEvents()
+      closeEditor()
+    })
+    backdrop.addEventListener('mousedown', (event) => {
+      if (event.target === backdrop) closeEditor()
+    })
+
+    renderEvents()
+    scroller.scrollTop = 16 * HOUR_HEIGHT
+  </script>
+</body>
+</html>
